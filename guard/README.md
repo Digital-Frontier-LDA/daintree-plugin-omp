@@ -38,10 +38,12 @@ These need independent verification before a separate task.
 
 ## Syntax checks
 
-After leading assignments, the policy refuses recognized wrappers by default. These include the five shells below and `env`, `exec`, `xargs`, `nohup`, `time`, `command`, `builtin`, `source`, `.` (dot), `eval`, `sudo`, `nice` and `timeout`. A wrapper with a path is always refused.
+The policy refuses a command containing a backtick or a dollar sign followed by an opening parenthesis, including quoted or unfinished forms. It also refuses any segment whose first word contains `=`.
 
-Bare `bash`, `sh`, `zsh`, `dash` or `ksh` may use exactly one syntax option (`-n`, `-nx` or `-xn`) followed by one static filename. The filename may include a path. Additional flags, a second file or another wrapper in front of the shell cause refusal.
+The policy refuses all recognized wrapper basenames by default, both bare and path-qualified. These include `env`, `command` and `eval`, and the environment modifiers `export`, `unset`, `set`, `declare`, `typeset`, `local` and `readonly`.
 
-Bare `command` or `env` with no options may stand directly in front of one of `cat`, `grep`, `head`, `ls`, `rg` or `wc`. Only `env` may carry ordinary assignments between it and that word. A missing, flag-like, dynamic or ambiguous target behind the wrapper is refused.
+Bare `bash`, `sh`, `zsh`, `dash` and `ksh` may take exactly one syntax option (`-n`, `-nx` or `-xn`) followed by one static filename. The filename may include a path. Additional flags, a second file or another wrapper in front of the shell cause refusal.
 
-The 58 parity fixtures in `cases.tsv` are separate from the 166 rows in [`test/option-scope.test.mjs`](../test/option-scope.test.mjs).
+Call `cat`, `grep`, `head`, `ls`, `rg` and `wc` directly without a wrapper.
+
+Require independent confinement. Indirect calls, fragmented quoting and script contents can pass the first-word check.

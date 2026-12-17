@@ -425,3 +425,11 @@ assertMutantCaught(
   "sudo pip install x",
   "unsupported wrapper goes unrecognized"
 );
+
+// M6 — disable the leading-environment-assignment check.
+assertMutantCaught(
+  "M6: leading-assignment check disabled",
+  (src) => src.replace('if (words[0].includes("=")) {', 'if (false && words[0].includes("=")) {'),
+  "DEMO=ok ls",
+  "a leading environment assignment goes unchecked"
+);

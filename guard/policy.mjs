@@ -6,9 +6,10 @@
 //
 // The judge looks at word shapes, not at what a shell would do. It is a
 // prefilter, not a shell parser, and makes no claim of exhaustive shell
-// parsing. It refuses a command segment whose first word — after
-// stripping ordinary leading assignments — is an interpreter, a test
-// runner, heavy, or a *-tests.sh / *_test.sh / *.py script; the
+// parsing. A segment whose first word contains = is refused outright —
+// a leading environment assignment changes the execution context.
+// Otherwise it refuses a segment whose first word is an interpreter, a
+// test runner, heavy, or a *-tests.sh / *_test.sh / *.py script; the
 // first-word list also covers the worker settings' deny words (python,
 // python3, pytest, uv run, uv, pip, pip3, heavy, heavy-pool,
 // shellcheck).
@@ -17,23 +18,16 @@
 // host allowlist exists yet.
 //
 // Wrapper words are unsupported by default. A segment whose first word
-// (after ordinary leading assignments) is a recognized wrapper — the
-// bare name, or a path-qualified one such as /usr/bin/env or /opt/
-// homebrew/bin/python3, including source, dot and eval — is refused
-// with the execute reason; a path-qualified wrapper takes no exception.
-// Two narrow exceptions only:
-//   1. a bare supported shell — bash, sh, zsh, dash or ksh — whose only
-//      option is exactly -n, -nx or -xn, followed by one ordinary,
-//      non-option, static filename: such a call asks the shell to parse
-//      that one file, so the segment skips judging. A nested shell does
-//      not take the exemption; it is refused by default.
-//   2. bare command or env — with no options — directly in front of an
-//      ordinary, non-wrapper, non-script first word that is exactly one
-//      of cat, grep, head, ls, rg, wc. Only env may have ordinary
-//      assignments between it and that word.
-// An absent, flag-like, dynamic or ambiguous target behind a wrapper is
-// refused; so is a shell with any other or extra option, or more than
-// one file word.
+// is a recognized wrapper — the bare name, or a path-qualified one such
+// as /usr/bin/env, including source, dot and eval — is refused with the
+// execute reason; a path-qualified wrapper takes no exception. The one
+// exception: a bare supported shell — bash, sh, zsh, dash or ksh — with
+// no assignment before it, whose only option is exactly -n, -nx or -xn,
+// followed by one ordinary, non-option, static filename: such a call
+// asks the shell to parse that one file, so the segment skips judging.
+// A nested shell does not take the exception; it is refused by default.
+// So is a shell with any other or extra option, or more than one file
+// word.
 //
 // Tools: judged by name; only ALLOWED_TOOLS below are allowed, every
 // other tool name (MCP, custom, extension tools) is refused.
@@ -67,6 +61,7 @@ export const REASONS = Object.freeze({
 const WRAPPERS = new Set([
   "bash", "sh", "zsh", "dash", "ksh", "env", "exec", "xargs", "nohup",
   "time", "command", "builtin", "source", ".", "eval", "sudo", "nice", "timeout",
+  "export", "unset", "set", "declare", "typeset", "local", "readonly",
 ]);
 // The syntax-check exemption (above): only the recognized shells may ask
 // for it, and only with the exact no-execute option words.
@@ -75,12 +70,6 @@ const SYN_OPTS = new Set(["-n", "-nx", "-xn"]);
 // An ordinary, non-option, static filename: one word of plain path
 // characters — nothing the shell would expand or glob.
 const STATIC_FILE = /^[A-Za-z0-9._\/-]+$/;
-// Ordinary leading assignments: shell identifier names only, so only
-// `NAME=...` and `NAME=` count; `name.x=`, `9NAME=` and `=value` are not
-// assignments.
-const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
-// Pass-throughs: the only bare words the guarded first words pass to.
-const PASSTHROUGH = new Set(["cat", "grep", "head", "ls", "rg", "wc"]);
 
 // First-word refusal list; curl and wget are the guard-only addition.
 // python[0-9]* and pip[0-9]* are glob shapes: the base word, a digit,
@@ -107,13 +96,19 @@ export function judgeBash(command) {
   if (typeof command !== "string") return { allow: false, reason: REASONS.badInput };
   if (command === "") return { allow: true };
 
+  // Command substitution is refused outright, before any rewrite. A backtick
+  // or a $( opener in the raw command is refused in any form — complete or
+  // incomplete, quoted or not — because a prefilter never hands a shell its
+  // own substitution, so no such sequence is ever judged at all.
+  if (command.includes("`") || command.includes("$(")) {
+    return { allow: false, reason: REASONS.execute };
+  }
+
   // Quotes become spaces (so `bash -c "python3 x"` exposes python3); then
-  // every command-substitution opener becomes a newline, then every
-  // separator / subshell opener becomes a newline: one segment per line.
+  // every separator / subshell opener becomes a newline: one segment per line.
   // (&& and || must match before single & and |.)
   const flat = command
-    .replace(/["'`]/g, " ")
-    .replace(/\$\(/g, "\n")
+    .replace(/["']/g, " ")
     .replace(/&&|\|\||[;|(){}&]/g, "\n");
 
   for (const seg of flat.split("\n")) {
@@ -121,57 +116,36 @@ export function judgeBash(command) {
     const words = seg.split(/[ \t]+/).filter((w) => w.length > 0);
     if (words.length === 0) continue;
 
-    // Skip only ordinary leading assignments — shell identifier names
-    // (NAME=..., NAME=). The FIRST non-assignment word then decides:
-    //   - a recognized wrapper (the bare name or an absolute path,
-    //     including source, dot and eval) is unsupported by default and
-    //     is refused with the execute reason — the segment ends here;
-    //   - a bare supported shell, whose only option is exactly -n, -nx
-    //     or -xn, followed by one ordinary, non-option, static
-    //     filename, keeps its current exemption: it parses that one
-    //     file;
-    //   - bare command or env with no options, directly in front of an
-    //     ordinary, non-wrapper, non-script first word that is exactly
-    //     one of cat, grep, head, ls, rg, wc, is allowed — only env may
-    //     have ordinary assignments between it and that word;
-    //   - anything else: judge the first word as a direct command, as
-    //     before (badFirst on the basename).
-    let i = 0;
-    while (i < words.length && ASSIGN.test(words[i])) { i += 1; }
-    if (i >= words.length) continue;  // assignments only: nothing to judge
+    // The first word decides. A first word containing = is refused
+    // outright — a leading environment assignment changes the execution
+    // context, so no leading assignment is ever skipped.
+    if (words[0].includes("=")) {
+      return { allow: false, reason: REASONS.execute };
+    }
 
-    const first = words[i];
+    const first = words[0];
     const w = first.slice(first.lastIndexOf("/") + 1); // basename
     if (WRAPPERS.has(w)) {
       if (first !== w) {
         return { allow: false, reason: REASONS.execute }; // path-qualified wrapper
       }
-      // The exact shape of the syntax-check exemption, first word only.
-      // A nested shell (env in front of the shell, any other wrapper
-      // in front) never reaches here — it is refused by default.
+      // The only exemption in this branch: a bare supported shell, with
+      // no assignment before it, whose only option is exactly -n, -nx
+      // or -xn, followed by one ordinary static filename — it parses
+      // that one file. A nested shell never reaches this shape.
       if (
         SHELLS.has(w) &&
-        i + 3 === words.length &&
-        SYN_OPTS.has(words[i + 1]) &&
-        !words[i + 2].startsWith("-") &&
-        STATIC_FILE.test(words[i + 2])
+        words.length === 3 &&
+        SYN_OPTS.has(words[1]) &&
+        !words[2].startsWith("-") &&
+        STATIC_FILE.test(words[2])
       ) {
         continue; // a bare shell that parses one file — a static check
-      }
-      // The pass-throughs: bare, no options, an ordinary direct target.
-      if (w === "command" || w === "env") {
-        let j = i + 1;
-        if (w === "env") {
-          while (j < words.length && ASSIGN.test(words[j])) { j += 1; }
-        }
-        if (j < words.length && PASSTHROUGH.has(words[j])) {
-          continue; // a bare pass-through in front of an ordinary word
-        }
       }
       return { allow: false, reason: REASONS.execute }; // wrapper: unsupported
     }
 
-    // Direct command: judge its first word by basename, as before.
+    // Direct command: judge its first word by basename.
     if (badFirst(w)) {
       return { allow: false, reason: REASONS.execute };
     }

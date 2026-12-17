@@ -1,8 +1,9 @@
 // Scope tests for the worker guard's syntax-check exemption: the
-// exemption attaches to the FIRST non-assignment word of a segment only
-// — a recognized shell (bash, sh, zsh, dash or ksh) whose only option
-// is exactly -n, -nx or -xn, followed by one ordinary, non-option,
-// static filename. Other recognized shell forms are refused.
+// exemption attaches to the FIRST word of a segment only — a recognized
+// shell (bash, sh, zsh, dash or ksh) whose only option is exactly -n,
+// -nx or -xn, followed by one ordinary, non-option, static filename.
+// Leading assignments and wrapper words (env, command, ...) in front of
+// it are refused; other recognized shell forms are refused.
 //
 // Run with: node --test test/option-scope.test.mjs
 //
@@ -27,7 +28,7 @@ const ROWS = [];
 for (const shell of SHELLS) {
   for (const opt of SYN) {
     ROWS.push(["allow", `${shell} ${opt} ${FILE}`]);        // the exemption
-    ROWS.push(["allow", `FOO=1 ${shell} ${opt} ${FILE}`]);  // leading assignment
+    ROWS.push(["refuse", `FOO=1 ${shell} ${opt} ${FILE}`]); // leading assignment
     ROWS.push(["refuse", `env ${shell} ${opt} ${FILE}`]);   // wrapper in front
   }
 }
@@ -69,12 +70,12 @@ for (const w of [...SHELLS, ...NON_SHELL_WRAPPERS, "eval"]) {
   ROWS2.push(["refuse", `tools/${w} ${F2}`]);        // relative-qualified wrapper
 }
 for (const cmd of READERS) {
-  ROWS2.push(["allow", `command ${cmd} ${F2}`]);     // reader behind command
-  ROWS2.push(["allow", `env ${cmd} ${F2}`]);         // reader behind env
+  ROWS2.push(["refuse", `command ${cmd} ${F2}`]);    // reader behind command
+  ROWS2.push(["refuse", `env ${cmd} ${F2}`]);        // reader behind env
 }
 ROWS2.push(
-  ["allow", "env NAME=value ls"],           // assignment form
-  ["allow", "NAME=value ls"],               // leading assignment
+  ["refuse", "env NAME=value ls"],          // env wrapper, assignment form
+  ["refuse", "NAME=value ls"],              // leading assignment
   ["refuse", "env"],                        // missing wrapper target
   ["refuse", "env --version"],              // the wrapper's own option
   ["refuse", "env 5 ls"],                   // numeric operand in front of ls
@@ -96,9 +97,72 @@ for (const [expect, command] of ROWS2) {
   });
 }
 
-test("option tables keep their cardinality and unique inputs", () => {
+// Third table: the same readers used directly, the variable-management
+// builtins with a synthetic DEMO, plain assignments that carry no
+// command, versioned interpreter names, and a reader led into a blocked
+// command by a pipe or a semicolon. Same inert synthetic strings; names
+// carry a "scope3:" prefix so they stay distinct from the other tables'.
+const ROWS3 = [
+  ["allow", `cat ${F2}`],        // the same readers, direct
+  ["allow", `grep ${F2}`],
+  ["allow", `head ${F2}`],
+  ["allow", `ls ${F2}`],
+  ["allow", `rg ${F2}`],
+  ["allow", `wc ${F2}`],
+  ["refuse", "export DEMO"],      // variable management, synthetic DEMO
+  ["refuse", "unset DEMO"],
+  ["refuse", "set DEMO"],
+  ["refuse", "declare DEMO"],
+  ["refuse", "typeset DEMO"],
+  ["refuse", "local DEMO"],
+  ["refuse", "readonly DEMO"],
+  ["refuse", "DEMO="],            // plain assignment, empty value
+  ["refuse", "PATH=/demo"],       // plain assignment, inert value
+  ["refuse", "ls; DEMO=1"],       // second segment only a plain assignment
+  ["refuse", "python3.12"],       // versioned interpreter name
+  ["refuse", "pip3.12"],
+  ["refuse", "ls | export DEMO"], // pipe into a blocked command
+  ["refuse", "ls; unset DEMO"],   // semicolon into a blocked command
+];
+
+for (const [expect, command] of ROWS3) {
+  test(`scope3: ${command}`, () => {
+    const v = judgeToolCall("bash", { command });
+    assert.equal(v.allow, expect === "allow", command);
+    if (expect === "refuse") assert.equal(v.reason, REASONS.execute, command);
+    else assert.equal(v.reason, undefined, command);
+  });
+}
+
+test("scope tables keep their cardinality and unique inputs", () => {
   assert.equal(ROWS.length, 88, "ROWS = 5*3*3 + 12*3 + 7");
   assert.equal(ROWS2.length, 78, "ROWS2 = 18*3 + 6*2 + 12");
-  const all = new Set([...ROWS, ...ROWS2].map(([_, command]) => command));
-  assert.equal(all.size, 166, "command strings unique across both tables");
+  assert.equal(ROWS3.length, 20, "ROWS3 = 6 + 7 + 3 + 2 + 2");
+  const all = new Set([...ROWS, ...ROWS2, ...ROWS3].map(([_, command]) => command));
+  assert.equal(all.size, 186, "command strings unique across all three tables");
+});
+
+// One more test: command substitution is refused in the raw command, in any
+// form — complete or incomplete, quoted or not — so neither a backtick nor a
+// $( opener ever reaches the segment judge. Inert synthetic strings only; a
+// harmless ls is the nested text, and the positive rows are plain direct
+// readers carrying no substitution at all.
+test("scope4: raw command-substitution forms refuse, plain reader allows", () => {
+  const rows = [
+    ["refuse", "ls $(ls)"],   // complete $( ... )
+    ["refuse", "ls $(ls"],    // incomplete: no closing paren
+    ["refuse", "ls $()"],     // incomplete: opener, no nested text
+    ["refuse", 'ls "$(ls)"'], // quoted, complete
+    ["refuse", "ls `ls`"],    // complete backtick pair
+    ["refuse", "ls `ls"],     // incomplete: never closed
+    ["refuse", "ls '`ls`'"],  // backtick inside single quotes
+    ["allow", "ls"],          // plain direct reader, no substitution
+    ["allow", "ls -la"],      // plain reader with an option word
+  ];
+  for (const [expect, command] of rows) {
+    const v = judgeToolCall("bash", { command });
+    assert.equal(v.allow, expect === "allow", command);
+    if (expect === "refuse") assert.equal(v.reason, REASONS.execute, command);
+    else assert.equal(v.reason, undefined, command);
+  }
 });

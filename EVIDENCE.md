@@ -65,7 +65,7 @@ Keep the following sibling files outside the archive. Require mode 0444 and thes
 | Required file | SHA-256 |
 |---|---|
 | `guard/omp-worker-guard.ts` | `3e8ccb789665ef7ce7e5b9f19cd39acef88c0f3da9746c85f63e79829547e0fd` |
-| `guard/policy.mjs` | `0df77270175b77f5db23e53f1357b681001fcb5c3367b231b7271c2d91a73d70` |
+| `guard/policy.mjs` | `0e3570ad556ef615094d7b9eb5822b0e494cde39f15f66e4ba5aede24680da9d` |
 
 - [packages/coding-agent/src/cli/args.ts 285-305](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/coding-agent/src/cli/args.ts#L285-L305)
 - [packages/coding-agent/src/extensibility/extensions/session-discovery.ts 75-104](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/coding-agent/src/extensibility/extensions/session-discovery.ts#L75-L104)
@@ -115,7 +115,7 @@ The [project runtime check](https://github.com/daintreehq/daintree/blob/65dbea3a
 
 [test/manifest.test.mjs](test/manifest.test.mjs) and [test/prompt-form.test.mjs](test/prompt-form.test.mjs) compare the declared primary patterns in order with fixed regular expression literals using the `im` flags. An altered declaration must fail the comparison. The detection fixtures use the reviewed literals directly.
 
-The [option tests](test/option-scope.test.mjs) add 166 cases. The first 88 cover syntax options, leading assignments, altered arguments and segment boundaries. The other 78 distinguish bare and path-qualified wrappers, read commands, missing targets and nested wrappers. The original 58 parity fixtures in [cases.tsv](guard/cases.tsv) remain separate. See [the guard rules](guard/README.md#syntax-checks).
+The [option tests](test/option-scope.test.mjs) add 88 + 78 + 20 = 186 unique inert cases, plus a cardinality assertion, separate from the original 58 parity fixtures in [cases.tsv](guard/cases.tsv). The first 88 cover syntax options, leading assignments, altered arguments and segment boundaries. The next 78 distinguish bare and path-qualified wrappers, read commands, missing targets and nested wrappers. The added 20 cover direct readers, environment changes, versioned names and pipelines or sequences. A separate test checks both command substitution forms and a direct read. See [the guard rules](guard/README.md#syntax-checks).
 
 ## Offline proof still required
 
@@ -123,7 +123,7 @@ The [option tests](test/option-scope.test.mjs) add 166 cases. The first 88 cover
 
 2. Supply `P8_SDK_DIR` and `P8_SDK_INDEX_SHA256` from an independently verified, read-only SDK 0.2.0 build of Daintree `65dbea3a71e9cf6dc4f312cea5387f400000689e`. Check the dependency tree and root lock digest `55216a84521f206189103ba66c663ce33d1932ae922211a209ee09fe8ee9d40e` externally. A locally computed entrypoint hash alone is insufficient. Verify user acceptance and project refusal.
 
-3. On the exact commit run `node --test` twice on independent clean exports. Report run IDs and counts. Require zero skips, failures and cancellations. In test/worker-guard.test.mjs check that M1 catches loss of the deny list, M2 loss of error refusal, M3 loss of tool allowlisting and M4 loss of wrapper handling. Check each close refusal and every positive path. No execution result is claimed here.
+3. On the exact commit run `node --test` twice on independent clean exports. Report run IDs and counts. Require zero skips, failures and cancellations. In test/worker-guard.test.mjs check that M1 catches loss of the deny list, M2 loss of error refusal, M3 loss of tool allowlisting, M4 loss of wrapper handling and M6 loss of assignment refusal. Check each close refusal and every positive path. No execution result is claimed here.
 
 4. Verify SDK package selection in dry-run mode. Compare two independent outputs of `node tools/bundle.mjs pack .` redirected into private scratch. Require the exact five members, matching bytes and SHA-256. Commit the verified SHA256SUMS at the eventual release revision and run `node tools/bundle.mjs verify . SHA256SUMS` on that revision.
 
