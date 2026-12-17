@@ -65,7 +65,7 @@ Keep the following sibling files outside the archive. Require mode 0444 and thes
 | Required file | SHA-256 |
 |---|---|
 | `guard/omp-worker-guard.ts` | `3e8ccb789665ef7ce7e5b9f19cd39acef88c0f3da9746c85f63e79829547e0fd` |
-| `guard/policy.mjs` | `1fa75cc30b868822ffd9be20079041f1f001c8febaa487c8ea8815230496d5e0` |
+| `guard/policy.mjs` | `0df77270175b77f5db23e53f1357b681001fcb5c3367b231b7271c2d91a73d70` |
 
 - [packages/coding-agent/src/cli/args.ts 285-305](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/coding-agent/src/cli/args.ts#L285-L305)
 - [packages/coding-agent/src/extensibility/extensions/session-discovery.ts 75-104](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/coding-agent/src/extensibility/extensions/session-discovery.ts#L75-L104)
@@ -97,6 +97,25 @@ Set `retry.modelFallback` false, `contextPromotion.enabled` false and `compat.th
 - [packages/coding-agent/test/model-registry.test.ts 1182](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/coding-agent/test/model-registry.test.ts#L1182)
 - [packages/ai/src/providers/openai-shared.ts 1370-1381](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/ai/src/providers/openai-shared.ts#L1370-L1381)
 - [packages/ai/src/providers/openai-shared.ts 1419-1423](https://github.com/can1357/oh-my-pi/blob/3f8bb10314a384db288cd724e52bcb93b590217c/packages/ai/src/providers/openai-shared.ts#L1419-L1423)
+
+## Validator controls
+
+`test/sdk-schema.test.mjs` requires a fresh, private, writable `TMPDIR` outside the checkout. The SDK [uses issue paths in diagnostics](https://github.com/daintreehq/daintree/blob/65dbea3a71e9cf6dc4f312cea5387f400000689e/packages/daintree-plugin/src/commands/validate.ts#L87-L111). Require zero warnings and only the stated error for each refusal.
+
+| Manifest | Origin | Required outcome |
+|---|---|---|
+| Original | User | Accept |
+| Original | Project | [Missing project declaration](https://github.com/daintreehq/daintree/blob/65dbea3a71e9cf6dc4f312cea5387f400000689e/electron/schemas/plugin/validation/scope.ts#L56-L65) at `scope` |
+| Only `scope` set to `project` | Project | [App-wide agent registration unavailable](https://github.com/daintreehq/daintree/blob/65dbea3a71e9cf6dc4f312cea5387f400000689e/electron/schemas/plugin/validation/scope.ts#L155-L178) at `contributes.agents` |
+| Only `capabilities` emptied | User | [Missing registration capability](https://github.com/daintreehq/daintree/blob/65dbea3a71e9cf6dc4f312cea5387f400000689e/electron/schemas/plugin/validation/agents.ts#L15-L31) at `contributes.agents` |
+
+The [project runtime check](https://github.com/daintreehq/daintree/blob/65dbea3a71e9cf6dc4f312cea5387f400000689e/electron/schemas/plugin/validation/context.ts#L24-L30) uses the declared scope or instance mode. Forcing discovery origin alone cannot substitute for the declared-project control. The [Daintree workspace](https://github.com/daintreehq/daintree/blob/65dbea3a71e9cf6dc4f312cea5387f400000689e/package.json#L32-L36) requires Node 22.23.2 or newer to build this SDK.
+
+## Detection and guard controls
+
+[test/manifest.test.mjs](test/manifest.test.mjs) and [test/prompt-form.test.mjs](test/prompt-form.test.mjs) compare the declared primary patterns in order with fixed regular expression literals using the `im` flags. An altered declaration must fail the comparison. The detection fixtures use the reviewed literals directly.
+
+The [option tests](test/option-scope.test.mjs) add 166 cases. The first 88 cover syntax options, leading assignments, altered arguments and segment boundaries. The other 78 distinguish bare and path-qualified wrappers, read commands, missing targets and nested wrappers. The original 58 parity fixtures in [cases.tsv](guard/cases.tsv) remain separate. See [the guard rules](guard/README.md#syntax-checks).
 
 ## Offline proof still required
 

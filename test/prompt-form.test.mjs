@@ -18,6 +18,21 @@ import { readFileSync } from "node:fs";
 const manifest = JSON.parse(readFileSync(new URL("../plugin.json", import.meta.url), "utf8"));
 const agent = manifest.contributes.agents[0];
 
+// The two reviewed working-row patterns, pinned as JavaScript literals with
+// Daintree's default flags — the same named constants as test/manifest.test.mjs
+// (no shared file). The identity test asserts the manifest's primaryPatterns
+// are exactly these two sources, in order, before any line is matched against
+// them, so matching the literals is matching the manifest.
+const RX_KEY = /^[ ]{1,2}⎋ Working… *$/im;
+const RX_KEYLESS = /^[ ]{1,2}Working… *$/im;
+const PRIMARY_RXS = [RX_KEY, RX_KEYLESS];
+
+test("primaryPatterns are exactly the two pinned literals, in order, flags im", () => {
+  assert.equal(RX_KEY.flags, "im", "the key literal carries Daintree's default flags");
+  assert.equal(RX_KEYLESS.flags, "im", "the keyless literal carries Daintree's default flags");
+  assert.deepEqual(agent.detection.primaryPatterns, [RX_KEY.source, RX_KEYLESS.source]);
+});
+
 function buildCommand(mode, { prompt, sessionId } = {}) {
   const parts = [agent.command];
   if (agent.args) for (const a of agent.args) parts.push(a);
@@ -165,14 +180,14 @@ test("no working pattern can match an ordinary typed draft", () => {
     "⎋ to cancel",
   ];
   for (const line of drafts) {
-    const hit = agent.detection.primaryPatterns.some((p) => new RegExp(p, "im").test(line));
+    const hit = PRIMARY_RXS.some((rx) => rx.test(line));
     assert.ok(!hit, `draft misread as working: ${JSON.stringify(line)}`);
   }
   // The bare, unpadded label line is NOT the working row: the text-terminal row
   // always carries a pad (src/ui/styles/dock/working.ts:151), so a typed
   // `Working…` at a line start must not match.
   assert.ok(
-    !agent.detection.primaryPatterns.some((p) => new RegExp(p, "im").test("Working…")),
+    !PRIMARY_RXS.some((rx) => rx.test("Working…")),
     "the bare label line must not match: the row carries a pad (working.ts:151)"
   );
   // The identical padded row is the known ambiguity, and it matches: a line
@@ -180,7 +195,7 @@ test("no working pattern can match an ordinary typed draft", () => {
   // hint pattern is added to avoid it — the primary patterns are the only
   // declared patterns (PR #8).
   assert.ok(
-    agent.detection.primaryPatterns.some((p) => new RegExp(p, "im").test(" Working…")),
+    PRIMARY_RXS.some((rx) => rx.test(" Working…")),
     "the identical padded row is the only accepted false positive — asserted here on purpose"
   );
 });

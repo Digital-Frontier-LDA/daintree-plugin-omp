@@ -21,22 +21,7 @@ The guard is outside the plugin's archive. The plugin is declarative, ships no d
 
 ## What it refuses
 
-- bash. The guard splits each command into segments at the shell separators (the semicolon, the double ampersand, the double pipe, the single pipe, the ampersand, parentheses, braces, command substitution, and the newline), treats quotes as spaces, strips `NAME=value` prefixes and the wrapper words bash, sh, zsh, dash, ksh, env, exec, xargs, nohup, time, command, builtin, source, dot, sudo, nice, and timeout, then judges the first word of every segment.
-- Refused commands. python*, pytest, py.test, pip*, uv, uvx, heavy, heavy-pool, shellcheck, unittest, node, ruby, perl, deno, bun, *-tests.sh, *_test.sh, *.py.
-- curl and wget are always refused. No host allowlist exists, and adding one needs a policy decision.
-- Syntax-only bash -n and sh -n, and reading files that mention these words, stay allowed.
-- Other tools. The guard's fixed allowlist is bash, read, edit, write, grep, and find, and any other tool name, such as MCP, custom, or extension tools, eval, task, or browser, is refused. The OMP tool inventory at the pinned SHA is not asserted here.
-
-## Known limitations
-
-The guard judges words, not what bash will execute. The following stay allowed, and closing them needs an OS-level sandbox or a rule change.
-
-- `eval node -v`
-- `"no"de -v`, where the quotes become spaces so the first word is no
-- a command that wraps the interpreter word in backticks, where the backticks become spaces so the first word stops being node
-- `npm test` and `npx`, which run node indirectly
-- a script written with write and run with `sh script.sh`
-- OMP's own `!command` typed by a person in the editor, which is a `user_bash` call the `tool_call` gate does not see
+The allowed tool names are `bash`, `read`, `edit`, `write`, `grep` and `find`. The policy blocks listed interpreters, test runners, heavy commands and direct `curl` or `wget` calls by basename. This first-word check can miss indirect calls, fragmented quoting and script contents. Require independent confinement. Commands a person types in the OMP editor with `!` use `user_bash` outside the `tool_call` gate.
 
 ## Unproven
 
@@ -48,5 +33,15 @@ These need independent verification before a separate task.
 - The worker's absence of MCP servers and its OS-level confinement are not verified here.
 - The actual model and effort the worker runs are not verified here.
 - Zero traffic on a failed launch, and a live refusal in a real OMP process, are not proven here. The flag runtime semantics (value propagation, unknown-flag rejection when the registration is absent) are asserted from the extracts.
-- The policy module the guard imports is a required path at load, and its presence in this candidate is not asserted here.
+- The policy module (`policy.mjs`) is a required path at load and is checked separately.
 - Parity with the fleet hook is exercised in test/hook-parity.test.mjs. No test run is claimed here, and the guard is not ready to use.
+
+## Syntax checks
+
+After leading assignments, the policy refuses recognized wrappers by default. These include the five shells below and `env`, `exec`, `xargs`, `nohup`, `time`, `command`, `builtin`, `source`, `.` (dot), `eval`, `sudo`, `nice` and `timeout`. A wrapper with a path is always refused.
+
+Bare `bash`, `sh`, `zsh`, `dash` or `ksh` may use exactly one syntax option (`-n`, `-nx` or `-xn`) followed by one static filename. The filename may include a path. Additional flags, a second file or another wrapper in front of the shell cause refusal.
+
+Bare `command` or `env` with no options may stand directly in front of one of `cat`, `grep`, `head`, `ls`, `rg` or `wc`. Only `env` may carry ordinary assignments between it and that word. A missing, flag-like, dynamic or ambiguous target behind the wrapper is refused.
+
+The 58 parity fixtures in `cases.tsv` are separate from the 166 rows in [`test/option-scope.test.mjs`](../test/option-scope.test.mjs).

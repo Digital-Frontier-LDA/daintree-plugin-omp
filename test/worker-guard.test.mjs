@@ -418,10 +418,10 @@ test("mutation M3 (allowlist removed) is caught by the suite", async () => {
   assert.equal(wrong.allow, true, "M3 must (wrongly) allow unknown tools");
 });
 
-// M4 — wrapper stripping is removed (sudo/timeout no longer peeled).
+// M4 — disable wrapper handling.
 assertMutantCaught(
-  "M4: wrapper stripping removed",
+  "M4: wrapper handling disabled",
   (src) => src.replace("if (WRAPPERS.has(w)) {", "if (false && WRAPPERS.has(w)) {"),
   "sudo pip install x",
-  "wrapper words no longer peeled off"
+  "unsupported wrapper goes unrecognized"
 );

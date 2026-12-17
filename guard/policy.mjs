@@ -1,29 +1,46 @@
-// OMP worker guard policy — plain ES module, no dependencies.
+// Worker guard policy — plain ES module, no dependencies.
 //
-// Exact port of the Pi worker guard policy (digitalfrontier.pi PR #9,
-// guard/policy.mjs), which is itself an exact port of the fleet hook
-// ~/.daintree/ga-shared/policy/no-interpreter-hook.sh (sha256
-// 1da32ec5c893559aff1fd3f675bc6f20ec3684c24d5ac9a362a503c3e943e099).
-// The parity contract is every row of guard/cases.tsv (digest-pinned in the
-// test suite).
+// Parity contract: every row of guard/cases.tsv, digest-pinned in the
+// test suite. The fixture is inert data: it pins the verdicts of this
+// prefilter and nothing more.
 //
-// It refuses EXECUTING an interpreter, a test runner, heavy, or a
-// *-tests.sh / *_test.sh / *.py script. READING is allowed: only the FIRST
-// word of each command segment is judged, after stripping env assignments
-// and wrappers. The 10 deny rules of
-// ~/.daintree/ga-shared/policy/qwen-worker-settings.json (sha256
-// 90c70ea467bdc57be7b4f688604ab693eaeecb6a8c62b2d4122dabc093c79ea1)
-// (python, python3, pytest, uv run, uv, pip, pip3, heavy, heavy-pool,
-// shellcheck) are covered by the same first-word rules.
+// The judge looks at word shapes, not at what a shell would do. It is a
+// prefilter, not a shell parser, and makes no claim of exhaustive shell
+// parsing. It refuses a command segment whose first word — after
+// stripping ordinary leading assignments — is an interpreter, a test
+// runner, heavy, or a *-tests.sh / *_test.sh / *.py script; the
+// first-word list also covers the worker settings' deny words (python,
+// python3, pytest, uv run, uv, pip, pip3, heavy, heavy-pool,
+// shellcheck).
 //
-// Addition beyond the hook (guard-only, kept from the Pi guard): curl and
-// wget are refused, always — no host allowlist exists yet.
+// Addition beyond the fixture: curl and wget are refused, always — no
+// host allowlist exists yet.
 //
-// Tools: judged by name; only ALLOWED_TOOLS below are allowed, every other
-// tool name (MCP, custom, extension tools) is refused.
-// Fail-closed: a missing or non-string tool name, an input that is null, an
-// array, or not an object, and an inherited, non-string or blank bash
-// command are refused; judgeToolCall turns any thrown error into a refusal.
+// Wrapper words are unsupported by default. A segment whose first word
+// (after ordinary leading assignments) is a recognized wrapper — the
+// bare name, or a path-qualified one such as /usr/bin/env or /opt/
+// homebrew/bin/python3, including source, dot and eval — is refused
+// with the execute reason; a path-qualified wrapper takes no exception.
+// Two narrow exceptions only:
+//   1. a bare supported shell — bash, sh, zsh, dash or ksh — whose only
+//      option is exactly -n, -nx or -xn, followed by one ordinary,
+//      non-option, static filename: such a call asks the shell to parse
+//      that one file, so the segment skips judging. A nested shell does
+//      not take the exemption; it is refused by default.
+//   2. bare command or env — with no options — directly in front of an
+//      ordinary, non-wrapper, non-script first word that is exactly one
+//      of cat, grep, head, ls, rg, wc. Only env may have ordinary
+//      assignments between it and that word.
+// An absent, flag-like, dynamic or ambiguous target behind a wrapper is
+// refused; so is a shell with any other or extra option, or more than
+// one file word.
+//
+// Tools: judged by name; only ALLOWED_TOOLS below are allowed, every
+// other tool name (MCP, custom, extension tools) is refused.
+// Fail-closed: a missing or non-string tool name, an input that is
+// null, an array, or not an object, and an inherited, non-string or
+// blank bash command are refused; judgeToolCall turns any thrown error
+// into a refusal.
 //
 // Refusal reasons are the four FIXED, bounded strings in REASONS: they
 // never embed the command, the input, a tool name, or an error message.
@@ -31,10 +48,10 @@
 export const ALLOWED_TOOLS = Object.freeze(["bash", "read", "edit", "write", "grep", "find"]);
 
 export const REASONS = Object.freeze({
-  // The command would EXECUTE an interpreter, test runner, heavy, or a
-  // network fetch (curl/wget).
+  // An execution rule (interpreter, test runner, heavy, or a network
+  // fetch: curl/wget) or an unsupported wrapper blocked this command.
   execute:
-    "REFUSED by the OMP worker guard: this command would EXECUTE an interpreter, test runner, heavy or a network fetch on this Mac. Workers do static checks only; the PA runs suites on heavy.",
+    "REFUSED by the OMP worker guard: an execution rule or unsupported wrapper blocked this command. Workers do static checks only; the PA runs suites on heavy.",
   // The tool call is malformed: a missing or non-string name, an input
   // that is null, an array, or not an object, or an inherited,
   // non-string or blank bash command.
@@ -45,15 +62,29 @@ export const REASONS = Object.freeze({
   error: "REFUSED by the OMP worker guard (error; fail-closed)",
 });
 
-// Leading words stripped before judging, exactly the hook's wrapper list.
+// Recognized wrapper basenames: an unrecognized first word is not a
+// wrapper — it stays for the ordinary first-word judge below.
 const WRAPPERS = new Set([
   "bash", "sh", "zsh", "dash", "ksh", "env", "exec", "xargs", "nohup",
-  "time", "command", "builtin", "source", ".", "sudo", "nice", "timeout",
+  "time", "command", "builtin", "source", ".", "eval", "sudo", "nice", "timeout",
 ]);
+// The syntax-check exemption (above): only the recognized shells may ask
+// for it, and only with the exact no-execute option words.
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
+const SYN_OPTS = new Set(["-n", "-nx", "-xn"]);
+// An ordinary, non-option, static filename: one word of plain path
+// characters — nothing the shell would expand or glob.
+const STATIC_FILE = /^[A-Za-z0-9._\/-]+$/;
+// Ordinary leading assignments: shell identifier names only, so only
+// `NAME=...` and `NAME=` count; `name.x=`, `9NAME=` and `=value` are not
+// assignments.
+const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
+// Pass-throughs: the only bare words the guarded first words pass to.
+const PASSTHROUGH = new Set(["cat", "grep", "head", "ls", "rg", "wc"]);
 
-// First-word refusal list: the hook's bad_first() cases plus the guard's
-// curl/wget addition. python[0-9]* and pip[0-9]* are glob shapes: the base
-// word, a digit, then anything.
+// First-word refusal list; curl and wget are the guard-only addition.
+// python[0-9]* and pip[0-9]* are glob shapes: the base word, a digit,
+// then anything.
 const BAD_EXACT = new Set([
   "python", "pytest", "py.test", "pip", "uv", "uvx",
   "heavy", "heavy-pool", "shellcheck", "unittest",
@@ -70,8 +101,8 @@ function badFirst(base) {
 }
 
 // The string-level judge. judgeBash("") allows: an empty string executes
-// nothing. The TOOL level (judgeToolCall) is stricter for bash: the command
-// must be an own, non-blank (after trim) string.
+// nothing. The TOOL level (judgeToolCall) is stricter for bash: the
+// command must be an own, non-blank (after trim) string.
 export function judgeBash(command) {
   if (typeof command !== "string") return { allow: false, reason: REASONS.badInput };
   if (command === "") return { allow: true };
@@ -88,33 +119,60 @@ export function judgeBash(command) {
   for (const seg of flat.split("\n")) {
     // Like bash `set -f; set -- $seg`: split on spaces/tabs, drop empty words.
     const words = seg.split(/[ \t]+/).filter((w) => w.length > 0);
+    if (words.length === 0) continue;
 
-    // Strip leading env assignments and wrappers (+ their dash/digit flags),
-    // exactly like the hook's while loop.
+    // Skip only ordinary leading assignments — shell identifier names
+    // (NAME=..., NAME=). The FIRST non-assignment word then decides:
+    //   - a recognized wrapper (the bare name or an absolute path,
+    //     including source, dot and eval) is unsupported by default and
+    //     is refused with the execute reason — the segment ends here;
+    //   - a bare supported shell, whose only option is exactly -n, -nx
+    //     or -xn, followed by one ordinary, non-option, static
+    //     filename, keeps its current exemption: it parses that one
+    //     file;
+    //   - bare command or env with no options, directly in front of an
+    //     ordinary, non-wrapper, non-script first word that is exactly
+    //     one of cat, grep, head, ls, rg, wc, is allowed — only env may
+    //     have ordinary assignments between it and that word;
+    //   - anything else: judge the first word as a direct command, as
+    //     before (badFirst on the basename).
     let i = 0;
-    let synonly = false;
-    while (i < words.length) {
-      const w = words[i];
-      if (/^[A-Za-z_][^=]*=/.test(w)) { i += 1; continue; }
-      if (WRAPPERS.has(w)) {
-        i += 1;
-        while (i < words.length) {
-          const f = words[i];
-          if (f === "-n" || f === "-nx" || f === "-xn") { synonly = true; i += 1; }
-          else if (f.startsWith("-")) { i += 1; }
-          else if (/^[0-9]/.test(f)) { i += 1; }
-          else break;
-        }
-        continue;
-      }
-      break;
-    }
-    if (i >= words.length) continue;  // nothing left to judge: allowed
-    if (synonly) continue;            // `bash -n f` only parses f: a static check, allowed
+    while (i < words.length && ASSIGN.test(words[i])) { i += 1; }
+    if (i >= words.length) continue;  // assignments only: nothing to judge
 
     const first = words[i];
-    const base = first.slice(first.lastIndexOf("/") + 1); // judge by basename
-    if (badFirst(base)) {
+    const w = first.slice(first.lastIndexOf("/") + 1); // basename
+    if (WRAPPERS.has(w)) {
+      if (first !== w) {
+        return { allow: false, reason: REASONS.execute }; // path-qualified wrapper
+      }
+      // The exact shape of the syntax-check exemption, first word only.
+      // A nested shell (env in front of the shell, any other wrapper
+      // in front) never reaches here — it is refused by default.
+      if (
+        SHELLS.has(w) &&
+        i + 3 === words.length &&
+        SYN_OPTS.has(words[i + 1]) &&
+        !words[i + 2].startsWith("-") &&
+        STATIC_FILE.test(words[i + 2])
+      ) {
+        continue; // a bare shell that parses one file — a static check
+      }
+      // The pass-throughs: bare, no options, an ordinary direct target.
+      if (w === "command" || w === "env") {
+        let j = i + 1;
+        if (w === "env") {
+          while (j < words.length && ASSIGN.test(words[j])) { j += 1; }
+        }
+        if (j < words.length && PASSTHROUGH.has(words[j])) {
+          continue; // a bare pass-through in front of an ordinary word
+        }
+      }
+      return { allow: false, reason: REASONS.execute }; // wrapper: unsupported
+    }
+
+    // Direct command: judge its first word by basename, as before.
+    if (badFirst(w)) {
       return { allow: false, reason: REASONS.execute };
     }
   }
