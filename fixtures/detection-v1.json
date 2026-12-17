@@ -1,0 +1,71 @@
+{
+  "source": "Oh My Pi v19.7.0 at 3f8bb10314a384db288cd724e52bcb93b590217c. These examples reconstruct the text renderer from pinned sources: the label constant (src/modes/interactive/working.ts:14), the row (src/ui/styles/dock/working.ts:75,151-152), and the terminal inset (src/ui/styles/terminal-padding.ts:9-11). Live canary screens are still required.",
+  "working": [
+    {
+      "line": " ⎋ Working…",
+      "cite": "tight + key: src/ui/styles/terminal-padding.ts:9-11 (tight: terminalPaddingX() = Math.max(0, 1 - 1) = 0); src/ui/styles/dock/working.ts:75 (key present, lead = ' ' + keyLabel, the interrupt key rendered as the ⎋ glyph); src/ui/styles/dock/working.ts:151-152 (row = pad + lead + ' ' + label, pad empty in tight) — one leading space, the lead's own."
+    },
+    {
+      "line": "  ⎋ Working…",
+      "cite": "normal + key: src/ui/styles/terminal-padding.ts:9-11 (normal: terminalPaddingX() = 1); src/ui/styles/dock/working.ts:75 (key present, lead = ' ' + keyLabel, the interrupt key rendered as the ⎋ glyph); src/ui/styles/dock/working.ts:151-152 (row = pad + lead + ' ' + label, pad one space in normal) — two leading spaces."
+    },
+    {
+      "line": " Working…",
+      "cite": "tight + keyless: src/ui/styles/terminal-padding.ts:9-11 (tight: terminalPaddingX() = 0); src/ui/styles/dock/working.ts:75 (key undefined, lead empty); src/ui/styles/dock/working.ts:151-152 (row = pad + lead + ' ' + label, pad empty in tight) — one leading space, the renderer's separator."
+    },
+    {
+      "line": "  Working…",
+      "cite": "normal + keyless: src/ui/styles/terminal-padding.ts:9-11 (normal: terminalPaddingX() = 1); src/ui/styles/dock/working.ts:75 (key undefined, lead empty); src/ui/styles/dock/working.ts:151-152 (row = pad + ' ' + label, pad one space in normal) — two leading spaces."
+    }
+  ],
+  "notWorking": [
+    {
+      "line": "⣾ Working…",
+      "note": "fresh negative — the draft claimed a spinner + Working… row, but the text-terminal working row is key-glyph-led or keyless (src/ui/styles/dock/working.ts:75,152); a spinner frame leads only the maintenance look (working.ts:141-145), so a braille frame is not the working row's lead."
+    },
+    {
+      "line": "Working… (⎋ to cancel)",
+      "note": "fresh negative — the cancel hint is text at the end of a maintenance line (src/ui/dock/working.tsx:120-122: only a maintenance line names the cancel key; the working look draws the key as its glyph). A trailing hint is not the working row."
+    },
+    {
+      "line": "cat Working…",
+      "note": "filename / draft noise — the label as a shell argument, not its own line (the patterns are line-anchored)."
+    },
+    {
+      "line": "Fixing Working… next",
+      "note": "filename / draft noise — a line that mentions the label mid-line."
+    },
+    {
+      "line": "Working…",
+      "note": "unpadded prose — the label at a line start with zero leading spaces; the row's leading spaces are exactly one (tight) or two (normal) — the terminal inset (src/ui/styles/terminal-padding.ts:9-11) plus the renderer's single lead or separator space (src/ui/styles/dock/working.ts:75,151-152) — so a bare line is not the working row."
+    },
+    {
+      "line": "\tWorking…",
+      "note": "tab instead of spaces — the row requires exactly one or two leading ASCII spaces (src/ui/styles/terminal-padding.ts:9-11; src/ui/styles/dock/working.ts:151-152); a tab is not an ASCII space."
+    },
+    {
+      "line": "working on the parser",
+      "note": "draft noise — lowercase ordinary text."
+    },
+    {
+      "line": "⎋ to cancel",
+      "note": "draft noise — a typed phrase containing the key glyph, with no label."
+    },
+    {
+      "line": "   ⎋ Working…",
+      "note": "three-space key row — the leading inset tops out at two: the terminal inset is one in normal density (src/ui/styles/terminal-padding.ts:9-11) plus the lead's own single space (src/ui/styles/dock/working.ts:75); three leading spaces is not a renderer row."
+    },
+    {
+      "line": "   Working…",
+      "note": "three-space keyless row — the same two-space cap: the inset (one in normal, src/ui/styles/terminal-padding.ts:9-11) plus the renderer's separator space (src/ui/styles/dock/working.ts:151-152); three leading spaces is not a renderer row."
+    },
+    {
+      "line": "  Working…  fix the parser",
+      "note": "titled row — in band-composer shape the session name docks onto the working row with a gap of at least two cells (src/modes/interactive-mode.ts:975-979; src/ui/styles/dock/working.ts:124-127); the name is a non-space trailer, and the pattern ends in optional spaces after the label, so a titled row is outside the claim (no-title sessions)."
+    },
+    {
+      "line": "  Working…  42.0 tok/s",
+      "note": "tok/s readout row — with composer.tokenRate on, the dimmed rate docks onto the working row's right edge (src/modes/interactive-mode.ts:995-1005; the exact throughput icon glyph is unpinned, but the readout text is a non-space trailer); the pattern ends in optional spaces after the label, so a rate row is outside the claim (token rate off)."
+    }
+  ]
+}

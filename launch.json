@@ -1,0 +1,53 @@
+{
+  "note": "Evidence-based launch data for the digitalfrontier.omp plugin agent (data, not proof). No launch was executed in the authoring session: no shell access, no help output, no screen, no version probe.",
+  "plugin": "digitalfrontier.omp",
+  "agent": "omp",
+  "status": "private source candidate — no UI registration, no live test, no installed binary",
+  "daintree": "0.54.0",
+  "cli": "Oh My Pi v19.7.0 (npm @oh-my-pi/pi-coding-agent, MIT)",
+  "assembly": "Daintree 0.54.0 argv order (per test/prompt-form.test.mjs, a reimplementation of generateAgentCommand; Daintree shared/types/agentSettings.ts:1070-1187): the command; the form's subcommand spliced right after it when the agent's args don't hold it; assignSessionIdArgs (an assigned session id lands before the form's flags, and well ahead of the positional prompt); then the form's args appended last, with {prompt} replaced by the prompt quoted as exactly one argument. A launch with no prompt adds nothing from the form either way, so it is bare `omp`.",
+  "evidence": [
+    "EVIDENCE.md — the pinned v19.7.0 CLI reference extracts: `omp [command] [flags] [messages...]`; `omp` / `omp launch` start a session, positional arguments become the initial message; `omp -p \"…\"` is non-interactive print mode (processes the prompt and exits); `--` ends flag parsing, everything after it is literal message text, even if it looks like a flag; `--continue`; `--session [id]` by id prefix or path; `--session-id <uuid>` so a launcher can pass the same id every time.",
+    "EVIDENCE.md — the pinned v19.7.0 package and license data: name @oh-my-pi/pi-coding-agent, version 19.7.0, license MIT, bin `omp`; MIT — Copyright (c) 2025 Mario Zechner; 2025-2026 Can Bölük; 2026 Stencil Labs, Inc.",
+    "Daintree shared/types/agentSettings.ts:1070-1187 — the 0.54.0 argv assembly order these arrays follow: an assigned session id is emitted ahead of the form's flags, and the form's args are appended last, with {prompt} replaced by the prompt as exactly one argument.",
+    "fixtures/detection-v1.json — source pin v19.7.0 @ 3f8bb103; its working lines are source-derived, not live canary screens.",
+    "test/prompt-form.test.mjs — expected argv shapes for these launch entries (data, not proof): assigned session id lands before the form's `--` marker, the prompt is a single argv element behind `--`, and a no-prompt launch is just `omp`."
+  ],
+  "limits": [
+    "Not live-verified: no launch, no screen, no `--help` output, no version probe on this host.",
+    "detection patterns match the source-derived fixture lines (the padded `⎋ Working…` and `Working…` rows, fixtures/detection-v1.json) and are anchored with literal leading ASCII spaces, so a line of text about a file does not match; no prompt, boot, waiting or generic prompt-hint patterns are declared, so between working states the pane reports no state."
+  ],
+  "launches": [
+    {
+      "mode": "bareInteractive",
+      "description": "New interactive session in the project directory; no initial prompt, so the form adds nothing.",
+      "argv": ["omp"]
+    },
+    {
+      "mode": "interactiveWithPrompt",
+      "description": "Interactive session with a first message; the form's `launch` subcommand and literal `--` keep the prompt as message text even if it looks like a flag or subcommand.",
+      "prompt": "Review two files",
+      "argv": ["omp", "launch", "--", "Review two files"]
+    },
+    {
+      "mode": "interactiveWithPromptAndAssignedSessionId",
+      "description": "As above, with a Daintree-assigned session id as a flag before the form's `--` marker.",
+      "prompt": "Review two files",
+      "sessionId": "11111111-2222-3333-4444-555555555555",
+      "argv": ["omp", "launch", "--session-id", "11111111-2222-3333-4444-555555555555", "--", "Review two files"]
+    },
+    {
+      "mode": "headlessWithPrompt",
+      "description": "Print mode: processes the prompt and exits (caveat: exits-after-reply).",
+      "prompt": "Review two files",
+      "argv": ["omp", "launch", "-p", "--", "Review two files"]
+    },
+    {
+      "mode": "headlessWithPromptAndAssignedSessionId",
+      "description": "Print mode with an assigned session id; the id flag comes before the form's flags.",
+      "prompt": "Review two files",
+      "sessionId": "11111111-2222-3333-4444-555555555555",
+      "argv": ["omp", "launch", "--session-id", "11111111-2222-3333-4444-555555555555", "-p", "--", "Review two files"]
+    }
+  ]
+}

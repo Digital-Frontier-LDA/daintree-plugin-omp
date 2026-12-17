@@ -1,0 +1,12 @@
+{
+	"private": true,
+	"name": "digitalfrontier-daintree-plugin-omp",
+	"version": "0.1.0",
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"test": "node --test",
+		"verify": "node tools/bundle.mjs verify . SHA256SUMS"
+	}
+}
