@@ -1,0 +1,12 @@
+*.dntr
+node_modules/
+.DS_Store
+.daintree-plugin-env
+.env
+.env.*
+*.log
+coverage/
+.beads/
+.claude/
+.planning/
+!SHA256SUMS

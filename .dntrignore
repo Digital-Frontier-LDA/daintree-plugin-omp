@@ -1,0 +1,29 @@
+# .dntrignore — per-plugin shipping policy, `.gitignore` syntax, evaluated
+# WITHOUT `.gitignore` (strictly subtractive: a negation here cannot
+# re-include a path `.gitignore` drops; the host's own packer excludes this
+# file normatively too).
+
+# Default: ship nothing.
+*
+# Then allow only the five canonical release files and their parent dirs.
+!plugin.json
+!LICENSE
+!README.md
+!/icons/
+!icons/*.svg
+!/skills/
+!skills/operating-*.md
+
+# Explicit, in case a negation above is ever read as too narrow.
+fixtures/
+guard/
+test/
+tools/
+node_modules/
+EVIDENCE.md
+P8.md
+launch.json
+package.json
+package-lock.json
+*.dntr
+SHA256SUMS
