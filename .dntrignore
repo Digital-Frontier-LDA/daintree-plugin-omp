@@ -1,0 +1,10 @@
+node_modules/
+*.dntr
+.git/
+.beads/
+.gitignore
+EVIDENCE.md
+fixtures/
+test/
+guard/
+docs/

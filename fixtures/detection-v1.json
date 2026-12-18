@@ -1,0 +1,11 @@
+{
+  "source": "Oh My Pi v19.7.0 @ 3f8bb10314a384db288cd724e52bcb93b590217c. The working line is the source-grounded working label (DEFAULT_WORKING_MESSAGE, packages/coding-agent/src/modes/interactive/working.ts:14); a text terminal's working row shows that label with no spinner frame (packages/coding-agent/src/ui/styles/dock/working.ts:146-152). The idle lines are source-derived placeholders, NOT live canary screens: a canary on the Pro (heavy) must replace them with real anonymised screens before release. See EVIDENCE.md.",
+  "working": [
+    "Working…"
+  ],
+  "idle": [
+    "Oh My Pi — omp 19.7.0",
+    "Type a message…",
+    "git:(main) ▍"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "digitalfrontier-daintree-plugin-omp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Daintree plugin that registers the Oh My Pi (omp) coding agent CLI as a first-class agent.",
+  "scripts": {
+    "test": "node --test test/",
+    "test:manifest": "node --test test/manifest.test.mjs",
+    "test:guard": "node --test test/worker-guard.test.mjs",
+    "test:prompt": "node --test test/prompt-form.test.mjs",
+    "parity": "bash guard/parity.sh"
+  }
+}
