@@ -1,14 +1,22 @@
 {
   "$schema": "https://raw.githubusercontent.com/daintreehq/daintree/65dbea3a71e9cf6dc4f312cea5387f400000689e/schemas/plugin.schema.json",
   "name": "digitalfrontier.omp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Oh My Pi",
   "description": "Registers the Oh My Pi (omp) coding agent CLI as a first-class Daintree agent: named guarded launch, live state detection, session resume, first-prompt forms and off-PATH discovery.",
   "tagline": "Run the Oh My Pi coding agent as a first-class Daintree agent.",
   "category": "ai",
-  "authors": [{ "name": "Digital Frontier" }],
-  "engines": { "daintree": ">=0.54.0" },
-  "capabilities": ["agent:register"],
+  "authors": [
+    {
+      "name": "Digital Frontier"
+    }
+  ],
+  "engines": {
+    "daintree": ">=0.54.0"
+  },
+  "capabilities": [
+    "agent:register"
+  ],
   "contributes": {
     "agents": [
       {
@@ -18,9 +26,16 @@
         "color": "#14b8a6",
         "iconId": "./icons/omp.svg",
         "supportsContextInjection": true,
-        "packages": { "npm": "@oh-my-pi/pi-coding-agent" },
-        "nativePaths": ["~/.local/bin/omp", "%LOCALAPPDATA%\\omp\\omp.exe"],
-        "executableNames": ["omp"],
+        "packages": {
+          "npm": "@oh-my-pi/pi-coding-agent"
+        },
+        "nativePaths": [
+          "~/.local/bin/omp",
+          "%LOCALAPPDATA%\\omp\\omp.exe"
+        ],
+        "executableNames": [
+          "omp"
+        ],
         "detection": {
           "primaryPatterns": [
             "Working\\u2026"
@@ -30,13 +45,41 @@
         },
         "resume": {
           "kind": "session-id",
-          "args": ["--session", "{sessionId}"],
-          "assignSessionIdArgs": ["--session-id", "{sessionId}"],
-          "resumeLatestArgs": ["--continue"]
+          "args": [
+            "--session",
+            "{sessionId}"
+          ],
+          "assignSessionIdArgs": [
+            "--session-id",
+            "{sessionId}"
+          ],
+          "resumeLatestArgs": [
+            "--continue"
+          ]
         },
         "initialPromptForm": {
-          "interactive": { "args": ["--", "{prompt}"], "subcommand": { "name": "launch", "replaces": "launch" } },
-          "headless": { "args": ["-p", "--", "{prompt}"], "subcommand": { "name": "launch", "replaces": "launch" }, "caveat": "exits-after-reply" }
+          "interactive": {
+            "args": [
+              "--",
+              "{prompt}"
+            ],
+            "subcommand": {
+              "name": "launch",
+              "replaces": "launch"
+            }
+          },
+          "headless": {
+            "args": [
+              "-p",
+              "--",
+              "{prompt}"
+            ],
+            "subcommand": {
+              "name": "launch",
+              "replaces": "launch"
+            },
+            "caveat": "exits-after-reply"
+          }
         }
       }
     ],
@@ -45,7 +88,107 @@
         "id": "operating-omp",
         "name": "Operating Oh My Pi",
         "path": "./skills/operating-omp.md",
-        "triggers": ["omp", "oh my pi", "oh-my-pi", "oh my pi agent", "run omp", "omp.sh"]
+        "triggers": [
+          "omp",
+          "oh my pi",
+          "oh-my-pi",
+          "oh my pi agent",
+          "run omp",
+          "omp.sh"
+        ]
+      }
+    ],
+    "recipes": [
+      {
+        "id": "probe",
+        "name": "Factory [omp]: Probe: brownfield DoD state",
+        "showInEmptyState": true,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp probe",
+            "command": "harness2-factory probe --only omp",
+            "exitBehavior": "keep"
+          }
+        ]
+      },
+      {
+        "id": "local",
+        "name": "Factory [omp]: Local: pack+icon+install+preset+issue",
+        "showInEmptyState": false,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp local",
+            "command": "harness2-factory local --only omp",
+            "exitBehavior": "keep"
+          }
+        ]
+      },
+      {
+        "id": "publish",
+        "name": "Factory [omp]: Publish: commit+public+release+catalog",
+        "showInEmptyState": false,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp publish",
+            "command": "harness2-factory public --only omp --allow-public",
+            "exitBehavior": "keep"
+          }
+        ]
+      },
+      {
+        "id": "upstream-sync",
+        "name": "Factory [omp]: Upstream-sync: check latest shipped",
+        "showInEmptyState": false,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp upstream-sync",
+            "command": "harness2-factory upstream-sync --only omp",
+            "exitBehavior": "keep"
+          }
+        ]
+      },
+      {
+        "id": "brownfield",
+        "name": "Factory [omp]: Brownfield: doc-vs-code survey + beads grooming",
+        "showInEmptyState": false,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp brownfield",
+            "command": "harness2-factory brownfield run --only omp",
+            "exitBehavior": "keep"
+          }
+        ]
+      },
+      {
+        "id": "release-loop",
+        "name": "Factory [omp]: Release loop: groom->work->merge->cut->cleanup",
+        "showInEmptyState": false,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp release-loop",
+            "command": "harness2-factory release all --only omp --allow-public",
+            "exitBehavior": "keep"
+          }
+        ]
+      },
+      {
+        "id": "report",
+        "name": "Factory [omp]: Fleet report",
+        "showInEmptyState": false,
+        "terminals": [
+          {
+            "type": "terminal",
+            "title": "factory omp report",
+            "command": "harness2-factory report",
+            "exitBehavior": "keep"
+          }
+        ]
       }
     ]
   }
