@@ -1,0 +1,6 @@
+{
+  "source": "https://unpkg.com/@zenmux/icons@0.1.6/icons/oh-my-pi.svg",
+  "transform": "none: fetched verbatim (no edit); bold pi, single path with a gradient fill, transparent, no tile",
+  "sha256": "3c74f7cc6a754ec9521e983c44d218c62d2b1d5bfc3204f4d30106bffc95c36f",
+  "note": "Third-party icon package, not the vendor's repo; the shape matches the favicon of the Oh My Pi project site. Replaces the thin pi (106b6db5...) of v0.4.0. Owner go 2026-12-21."
+}
