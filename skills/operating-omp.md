@@ -79,7 +79,7 @@ runtime via `apiKey: !<helper>` or an env var — never a literal):
 ```yaml
 providers:
   flynn:
-    baseUrl: https://api.flynn.digitalfrontier.so/v1
+    baseUrl: <your Flynn base URL>
     apiKey: FLYNN_API_KEY   # an env var name, or "!<helper>" — resolved at runtime
     api: openai-completions
     auth: apiKey

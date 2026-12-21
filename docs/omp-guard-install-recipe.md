@@ -29,7 +29,7 @@ supplies the key — OMP resolves it only at request time, `docs/models.md`
 ```yaml
 providers:
   flynn:
-    baseUrl: https://api.flynn.digitalfrontier.so/v1
+    baseUrl: <your Flynn base URL>
     apiKey: "!"<path to the reviewed Flynn key helper>
     api: openai-completions
     auth: apiKey

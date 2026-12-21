@@ -52,7 +52,7 @@ test("a pre-assigned session id lands BEFORE the -- marker (flag, not prompt tex
   assert.ok(dd > 0);
   const idIdx = argv.indexOf("11111111-2222-3333-4444-555555555555");
   assert.ok(idIdx > argv.indexOf("--session-id") && idIdx < dd, "the id must be a parsed flag, before --");
-  assert.equal(argv[argv.length - 1], '"hello"');
+  assert.equal(argv[argv.length - 1], "hello"); // quoteArg leaves a plain word bare
 });
 
 // Prompt shapes that must reach OMP as message text, never as a command or flag.

@@ -128,7 +128,7 @@ function assertMutantCaught(name, mutate, probe, describe) {
     const flips = verdicts.filter(({ r, allow }) => r.expect === "refuse" && allow);
     assert.ok(flips.length > 0, `${name}: every parity row still agrees — the suite would not catch this mutant (${describe})`);
     // The unmutated policy flips nothing: sanity that the mutant actually changed behavior.
-    const clean = verdicts.filter(({ r, allow }) => allow !== (r.expect === "allow"));
+    const clean = rows.filter((r) => judgeBash(r.command).allow !== (r.expect === "allow"));
     assert.equal(clean.length, 0, "unmutated source must agree with every row");
     // And the specific probe case is the one that flips.
     assert.equal(probe(mutant).allow, true, `${name}: probe case should be (wrongly) allowed by the mutant`);
