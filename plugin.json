@@ -74,11 +74,11 @@
               "--",
               "{prompt}"
             ],
+            "caveat": "exits-after-reply",
             "subcommand": {
               "name": "launch",
               "replaces": "launch"
-            },
-            "caveat": "exits-after-reply"
+            }
           }
         }
       }
